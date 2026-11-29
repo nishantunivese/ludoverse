@@ -1,0 +1,55 @@
+name: Build LudoVerse Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter_app
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Java JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Create asset directories
+        run: |
+          mkdir -p assets/sounds assets/images assets/animations
+          touch assets/sounds/.gitkeep assets/images/.gitkeep assets/animations/.gitkeep
+
+      - name: Clean and Re-generate Android Project
+        run: |
+          rm -rf android/
+          flutter create . --platforms=android --org com.ludoverse
+          python3 prepare_android.py --project-only
+
+      - name: Get Dependencies
+        run: flutter pub get
+
+      - name: Patch Dependencies Cache
+        run: python3 prepare_android.py --cache-only
+
+      - name: Build Android Release APK
+        run: flutter build apk --release --android-skip-build-dependency-validation
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LudoVerse-Release-APK
+          path: flutter_app/build/app/outputs/flutter-apk/app-release.apk
