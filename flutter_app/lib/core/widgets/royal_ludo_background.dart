@@ -13,14 +13,13 @@ class RoyalLudoBackground extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [AppTheme.royalBlueMid, AppTheme.royalBlue, Color(0xFF020D2E)],
+          colors: [Color(0xFF0E4DA4), Color(0xFF09367A), Color(0xFF052052)],
           stops: [0.0, 0.5, 1.0],
         ),
       ),
       child: Stack(
         children: [
-          // Watermark dice pattern
-          Positioned.fill(child: CustomPaint(painter: _DiceWatermarkPainter())),
+          Positioned.fill(child: ClipRect(child: CustomPaint(painter: _DiceWatermarkPainter()))),
           child,
         ],
       ),
@@ -31,23 +30,38 @@ class RoyalLudoBackground extends StatelessWidget {
 class _DiceWatermarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withOpacity(0.04)
+    final fillPaint = Paint()
+      ..color = Colors.white.withOpacity(0.05)
       ..style = PaintingStyle.fill;
-    const double spacing = 70;
-    for (double x = 0; x < size.width + spacing; x += spacing) {
-      for (double y = 0; y < size.height + spacing; y += spacing) {
-        final rect = RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(x, y), width: 32, height: 32),
-          const Radius.circular(6),
+    final strokePaint = Paint()
+      ..color = Colors.white.withOpacity(0.06)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.rotate(-0.45);
+    final double span = size.height * 1.4;
+    const double cell = 110;
+    for (double x = -span; x < span; x += cell) {
+      for (double y = -span; y < span; y += cell) {
+        final rect = Rect.fromCenter(center: Offset(x, y), width: 96, height: 96);
+        canvas.drawRect(rect, strokePaint);
+        final inner = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset(x, y), width: 60, height: 60),
+          const Radius.circular(10),
         );
-        canvas.drawRRect(rect, paint);
-        // 2 dots like a dice face
-        canvas.drawCircle(Offset(x - 6, y - 6), 3, paint);
-        canvas.drawCircle(Offset(x + 6, y + 6), 3, paint);
+        canvas.drawRRect(inner, fillPaint);
+        for (final dx in [-14.0, 14.0]) {
+          for (final dy in [-14.0, 14.0]) {
+            canvas.drawCircle(Offset(x + dx, y + dy), 5, strokePaint);
+          }
+        }
       }
     }
+    canvas.restore();
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

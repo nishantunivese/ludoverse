@@ -88,12 +88,12 @@ class GameState {
 /// Safe positions on the 52-cell outer track
 const List<int> safePositions = [0, 8, 13, 21, 26, 34, 39, 47];
 
-/// Start positions for each color on the 52-cell outer track
+/// Start positions for each color on the 52-cell outer track (Ludo King clockwise: Red TL -> Green TR -> Yellow BR -> Blue BL)
 const Map<PlayerColor, int> startPositions = {
   PlayerColor.red: 0,
-  PlayerColor.blue: 13,
-  PlayerColor.green: 26,
-  PlayerColor.yellow: 39,
+  PlayerColor.green: 13,
+  PlayerColor.yellow: 26,
+  PlayerColor.blue: 39,
 };
 
 class LudoGameEngine {

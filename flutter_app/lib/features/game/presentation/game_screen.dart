@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../domain/ludo_game_engine.dart';
@@ -8,8 +9,6 @@ import '../../../core/services/sound_service.dart';
 import '../../../core/widgets/royal_ludo_background.dart';
 import '../../auth/domain/auth_provider.dart';
 import '../widgets/ludo_board_widget.dart';
-import '../widgets/dice_widget.dart';
-import '../widgets/player_panel.dart';
 
 class GameScreen extends ConsumerStatefulWidget {
   final Map<String, dynamic> gameConfig;
@@ -42,6 +41,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         'one_vs_one': GameMode.oneVsOne,
         'two_vs_two': GameMode.twoVsTwo,
         'team': GameMode.twoVsTwo,
+        'teamup': GameMode.twoVsTwo,
         'vs_computer': GameMode.vsComputer,
         'computer': GameMode.vsComputer,
         'with_friends': GameMode.withFriends,
@@ -53,32 +53,40 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
   List<LudoPlayer> _buildPlayers(GameMode mode) {
     final names = widget.gameConfig['players'] as List<dynamic>?;
+    String nameAt(int i, String fallback) {
+      if (names != null && i < names.length && (names[i] as String).trim().isNotEmpty) {
+        return (names[i] as String).trim();
+      }
+      return fallback;
+    }
+
     switch (mode) {
       case GameMode.oneVsOne:
         return [
-          LudoPlayer(color: PlayerColor.red, name: names?[0] as String? ?? 'You'),
-          LudoPlayer(color: PlayerColor.green, name: names?[1] as String? ?? 'Opponent'),
+          LudoPlayer(color: PlayerColor.blue, name: nameAt(0, 'Player 1')),
+          LudoPlayer(color: PlayerColor.green, name: nameAt(1, 'Opponent')),
         ];
       case GameMode.twoVsTwo:
+        // Team A (2): Blue + Green | Team B (1): Red + Yellow
         return [
-          LudoPlayer(color: PlayerColor.blue, name: names?[0] as String? ?? 'Player 1', team: 1),
-          LudoPlayer(color: PlayerColor.red, name: names?[1] as String? ?? 'Player 2', team: 2),
-          LudoPlayer(color: PlayerColor.green, name: names?[2] as String? ?? 'Player 3', team: 1),
-          LudoPlayer(color: PlayerColor.yellow, name: names?[3] as String? ?? 'Player 4', team: 2),
+          LudoPlayer(color: PlayerColor.blue, name: nameAt(0, 'Player 1'), team: 2),
+          LudoPlayer(color: PlayerColor.red, name: nameAt(1, 'Player 2'), team: 1),
+          LudoPlayer(color: PlayerColor.green, name: nameAt(2, 'Player 3'), team: 2),
+          LudoPlayer(color: PlayerColor.yellow, name: nameAt(3, 'Player 4'), team: 1),
         ];
       case GameMode.vsComputer:
         return [
-          LudoPlayer(color: PlayerColor.red, name: 'You'),
-          LudoPlayer(color: PlayerColor.blue, name: 'Bot Blue', isAI: true),
+          LudoPlayer(color: PlayerColor.blue, name: 'You'),
+          LudoPlayer(color: PlayerColor.red, name: 'Bot Red', isAI: true),
           LudoPlayer(color: PlayerColor.green, name: 'Bot Green', isAI: true),
           LudoPlayer(color: PlayerColor.yellow, name: 'Bot Yellow', isAI: true),
         ];
       default:
         return [
-          LudoPlayer(color: PlayerColor.red, name: names?[0] as String? ?? 'Red'),
-          LudoPlayer(color: PlayerColor.blue, name: names?[1] as String? ?? 'Blue'),
-          LudoPlayer(color: PlayerColor.green, name: names?[2] as String? ?? 'Green'),
-          LudoPlayer(color: PlayerColor.yellow, name: names?[3] as String? ?? 'Yellow'),
+          LudoPlayer(color: PlayerColor.blue, name: nameAt(0, 'Player 1')),
+          LudoPlayer(color: PlayerColor.red, name: nameAt(1, 'Player 2')),
+          LudoPlayer(color: PlayerColor.green, name: nameAt(2, 'Player 3')),
+          LudoPlayer(color: PlayerColor.yellow, name: nameAt(3, 'Player 4')),
         ];
     }
   }
@@ -86,6 +94,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   Future<void> _onDiceRoll() async {
     if (_isAnimating || _engine.state.isGameOver) return;
     if (_engine.currentPlayer.isAI) return;
+    if (_engine.state.diceRolled && _engine.state.validTokenMoves.isNotEmpty) return;
 
     if (_soundEnabled) {
       HapticFeedback.mediumImpact();
@@ -140,7 +149,6 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     if (moved) {
       if (_soundEnabled) {
         HapticFeedback.selectionClick();
-        // Check game log for kill event
         final lastLog = _engine.state.gameLog.isNotEmpty ? _engine.state.gameLog.first : '';
         if (lastLog.contains('killed') || lastLog.contains('Kill')) {
           SoundService.instance.playTokenKill();
@@ -170,7 +178,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   void _showWinDialog() {
     final winner = _engine.state.winnerIndex != null ? _engine.state.players[_engine.state.winnerIndex!] : null;
     final title = _engine.state.mode == GameMode.twoVsTwo
-        ? 'Team ${_engine.state.winningTeam} Wins! 🏆'
+        ? 'Team ${_engine.state.winningTeam == 2 ? "A" : "B"} Wins! 🏆'
         : '${winner?.name ?? "Winner"} Wins! 🏆';
 
     showDialog(
@@ -227,6 +235,13 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     );
   }
 
+  LudoPlayer? _playerByColor(PlayerColor c) {
+    for (final p in _engine.state.players) {
+      if (p.color == c) return p;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final gameState = _engine.state;
@@ -235,112 +250,106 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     return Scaffold(
       body: RoyalLudoBackground(
         child: SafeArea(
-          child: Column(
+          child: Stack(
             children: [
-              // ── Top Bar ────────────────────────────────────────
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                child: Row(
+              // ── Main Centered Board + 4 Corner Dice Pods ─────────
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, color: AppTheme.offWhite),
-                      onPressed: _showExitDialog,
-                    ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: _playerColor(currentPlayer.color).withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: _playerColor(currentPlayer.color).withOpacity(0.6)),
+                    // Top Pods: Red (TL) & Green (TR)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _CornerDicePod(
+                            color: LudoBoardPainter.kRed,
+                            isLeft: true,
+                            player: _playerByColor(PlayerColor.red),
+                            isTurn: currentPlayer.color == PlayerColor.red,
+                            diceValue: gameState.diceValue,
+                            isRolling: _isAnimating,
+                            canRoll: !gameState.diceRolled && !gameState.isGameOver && !currentPlayer.isAI,
+                            onRoll: _onDiceRoll,
+                          ),
+                          _CornerDicePod(
+                            color: LudoBoardPainter.kGreen,
+                            isLeft: false,
+                            player: _playerByColor(PlayerColor.green),
+                            isTurn: currentPlayer.color == PlayerColor.green,
+                            diceValue: gameState.diceValue,
+                            isRolling: _isAnimating,
+                            canRoll: !gameState.diceRolled && !gameState.isGameOver && !currentPlayer.isAI,
+                            onRoll: _onDiceRoll,
+                          ),
+                        ],
                       ),
-                      child: Row(children: [
-                        Container(
-                          width: 10, height: 10,
-                          decoration: BoxDecoration(color: _playerColor(currentPlayer.color), shape: BoxShape.circle),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          "${currentPlayer.name}'s Turn",
-                          style: TextStyle(color: _playerColor(currentPlayer.color), fontWeight: FontWeight.w700, fontSize: 13),
-                        ),
-                      ]),
                     ),
-                    const Spacer(),
-                    IconButton(
-                      icon: Icon(
-                        _soundEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-                        color: AppTheme.offWhite,
+                    const SizedBox(height: 6),
+
+                    // Ludo Board (full width)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: LudoBoardWidget(
+                        gameState: gameState,
+                        onTokenTap: _onTokenTap,
                       ),
-                      onPressed: () => setState(() => _soundEnabled = !_soundEnabled),
+                    ),
+                    const SizedBox(height: 6),
+
+                    // Bottom Pods: Blue (BL) & Yellow (BR)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _CornerDicePod(
+                            color: LudoBoardPainter.kBlue,
+                            isLeft: true,
+                            player: _playerByColor(PlayerColor.blue),
+                            isTurn: currentPlayer.color == PlayerColor.blue,
+                            diceValue: gameState.diceValue,
+                            isRolling: _isAnimating,
+                            canRoll: !gameState.diceRolled && !gameState.isGameOver && !currentPlayer.isAI,
+                            onRoll: _onDiceRoll,
+                          ),
+                          _CornerDicePod(
+                            color: LudoBoardPainter.kYellow,
+                            isLeft: false,
+                            player: _playerByColor(PlayerColor.yellow),
+                            isTurn: currentPlayer.color == PlayerColor.yellow,
+                            diceValue: gameState.diceValue,
+                            isRolling: _isAnimating,
+                            canRoll: !gameState.diceRolled && !gameState.isGameOver && !currentPlayer.isAI,
+                            onRoll: _onDiceRoll,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
 
-              // ── Team Score (2v2 only) ───────────────────────────
-              if (gameState.mode == GameMode.twoVsTwo)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Team 1 (Blue+Green): ${gameState.team1Score}',
-                          style: const TextStyle(color: AppTheme.tokenBlue, fontWeight: FontWeight.w700, fontSize: 12)),
-                      Text('Team 2 (Red+Yellow): ${gameState.team2Score}',
-                          style: const TextStyle(color: AppTheme.tokenRed, fontWeight: FontWeight.w700, fontSize: 12)),
-                    ],
-                  ),
-                ),
-
-              // ── Player Panels (top) ────────────────────────────
-              PlayerPanelRow(players: gameState.players, currentIndex: gameState.currentPlayerIndex, isTop: true),
-
-              // ── Ludo Board ─────────────────────────────────────
-              Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: LudoBoardWidget(
-                      gameState: gameState,
-                      onTokenTap: _onTokenTap,
+              // ── Bottom-Left Circular Menu Button (Ludo King Style) ──
+              Positioned(
+                left: 14,
+                bottom: 14,
+                child: GestureDetector(
+                  onTap: _showMenuDialog,
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: AppTheme.royalBlueMid,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppTheme.gold, width: 2),
+                      boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 8)],
                     ),
+                    child: const Icon(Icons.format_list_bulleted_rounded, color: AppTheme.gold, size: 22),
                   ),
                 ),
               ),
-
-              // ── Dice ───────────────────────────────────────────
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    DiceWidget(
-                      value: gameState.diceValue,
-                      isRolling: _isAnimating,
-                      canRoll: !gameState.diceRolled && !gameState.isGameOver && !currentPlayer.isAI,
-                      onRoll: _onDiceRoll,
-                      color: _playerColor(currentPlayer.color),
-                    ),
-                  ],
-                ),
-              ),
-
-              // ── Game Log ────────────────────────────────────────
-              if (gameState.gameLog.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    gameState.gameLog.first,
-                    style: const TextStyle(color: AppTheme.offWhite, fontSize: 12),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-
-              // ── Player Panels (bottom) ─────────────────────────
-              PlayerPanelRow(players: gameState.players, currentIndex: gameState.currentPlayerIndex, isTop: false),
-              const SizedBox(height: 8),
             ],
           ),
         ),
@@ -348,35 +357,240 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     );
   }
 
-  Color _playerColor(PlayerColor c) => {
-        PlayerColor.red: AppTheme.tokenRed,
-        PlayerColor.blue: AppTheme.tokenBlue,
-        PlayerColor.green: AppTheme.tokenGreen,
-        PlayerColor.yellow: AppTheme.tokenYellow,
-      }[c]!;
-
-  void _showExitDialog() {
+  void _showMenuDialog() {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: AppTheme.royalBlueMid,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppTheme.gold, width: 1.5),
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          backgroundColor: AppTheme.royalBlueMid,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: AppTheme.gold, width: 2),
+          ),
+          title: const Text('GAME MENU', style: TextStyle(color: AppTheme.gold, fontWeight: FontWeight.w900)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SwitchListTile(
+                title: const Text('Sound Effects', style: TextStyle(color: Colors.white)),
+                value: _soundEnabled,
+                activeColor: AppTheme.gold,
+                onChanged: (v) {
+                  setState(() => _soundEnabled = v);
+                  setDlgState(() {});
+                },
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    setState(() => _initGame());
+                  },
+                  child: const Text('RESTART MATCH'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: AppTheme.errorRed),
+                    foregroundColor: AppTheme.errorRed,
+                  ),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    context.go('/home');
+                  },
+                  child: const Text('EXIT TO HOME'),
+                ),
+              ),
+            ],
+          ),
         ),
-        title: const Text('Exit Game?', style: TextStyle(color: AppTheme.gold)),
-        content: const Text('Your match progress will be lost.', style: TextStyle(color: AppTheme.offWhite)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Stay')),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              context.go('/home');
-            },
-            child: const Text('Exit', style: TextStyle(color: AppTheme.errorRed)),
+      ),
+    );
+  }
+}
+
+// ── Ludo King Corner Dice Pod ─────────────────────────────────────────────────
+class _CornerDicePod extends StatelessWidget {
+  final Color color;
+  final bool isLeft;
+  final LudoPlayer? player;
+  final bool isTurn;
+  final int diceValue;
+  final bool isRolling;
+  final bool canRoll;
+  final VoidCallback onRoll;
+
+  const _CornerDicePod({
+    required this.color,
+    required this.isLeft,
+    required this.player,
+    required this.isTurn,
+    required this.diceValue,
+    required this.isRolling,
+    required this.canRoll,
+    required this.onRoll,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final active = player != null && isTurn;
+    final showArrow = active && canRoll && !isRolling;
+
+    final pinWidget = Container(
+      width: 30,
+      height: 36,
+      alignment: Alignment.center,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(Icons.location_on, color: Colors.white, size: 32),
+          Positioned(
+            top: 5,
+            child: Container(
+              width: 13,
+              height: 13,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
           ),
         ],
       ),
     );
+
+    final diceTray = GestureDetector(
+      onTap: (active && canRoll) ? onRoll : null,
+      child: Container(
+        width: 50,
+        height: 50,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFFAD2D2), Color(0xFFE6A4A4)],
+          ),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: active ? AppTheme.gold : const Color(0xFFD4C16A),
+            width: active ? 2.5 : 1.5,
+          ),
+        ),
+        child: active
+            ? Center(
+                child: _Dice3D(value: diceValue, isRolling: isRolling),
+              )
+            : null,
+      ),
+    );
+
+    final pod = Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0B4CA8),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: active ? AppTheme.gold : const Color(0xFFC8B458),
+          width: active ? 2.2 : 1.4,
+        ),
+        boxShadow: [
+          if (active) BoxShadow(color: AppTheme.gold.withOpacity(0.45), blurRadius: 10),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: isLeft ? [pinWidget, const SizedBox(width: 4), diceTray] : [diceTray, const SizedBox(width: 4), pinWidget],
+      ),
+    );
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!isLeft && showArrow)
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: const Icon(Icons.play_arrow_rounded, color: AppTheme.gold, size: 28)
+                .animate(onPlay: (c) => c.repeat(reverse: true))
+                .moveX(begin: -3, end: 3, duration: 400.ms),
+          ),
+        Opacity(opacity: player == null ? 0.35 : 1.0, child: pod),
+        if (isLeft && showArrow)
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Transform.rotate(
+              angle: 3.14159,
+              child: const Icon(Icons.play_arrow_rounded, color: AppTheme.gold, size: 28),
+            )
+                .animate(onPlay: (c) => c.repeat(reverse: true))
+                .moveX(begin: 3, end: -3, duration: 400.ms),
+          ),
+      ],
+    );
   }
+}
+
+// ── 3D White Dice with Black Pips ─────────────────────────────────────────────
+class _Dice3D extends StatelessWidget {
+  final int value;
+  final bool isRolling;
+  const _Dice3D({required this.value, required this.isRolling});
+
+  @override
+  Widget build(BuildContext context) {
+    final die = Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.white, Color(0xFFDCDCDC)],
+        ),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: Colors.grey.shade500, width: 1.2),
+        boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 4, offset: Offset(1, 2))],
+      ),
+      child: CustomPaint(painter: _DicePipPainter(value.clamp(1, 6))),
+    );
+
+    if (isRolling) {
+      return die
+          .animate(onPlay: (c) => c.repeat())
+          .shake(duration: 280.ms, hz: 7)
+          .rotate(begin: -0.08, end: 0.08, duration: 140.ms);
+    }
+    return die;
+  }
+}
+
+class _DicePipPainter extends CustomPainter {
+  final int value;
+  _DicePipPainter(this.value);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = const Color(0xFF1A1A1A);
+    final r = value == 1 ? size.width * 0.14 : size.width * 0.095;
+    final c = size.width / 2;
+    final l = size.width * 0.25;
+    final h = size.width * 0.75;
+
+    final Map<int, List<Offset>> pips = {
+      1: [Offset(c, c)],
+      2: [Offset(l, l), Offset(h, h)],
+      3: [Offset(l, l), Offset(c, c), Offset(h, h)],
+      4: [Offset(l, l), Offset(h, l), Offset(l, h), Offset(h, h)],
+      5: [Offset(l, l), Offset(h, l), Offset(c, c), Offset(l, h), Offset(h, h)],
+      6: [Offset(l, l), Offset(h, l), Offset(l, c), Offset(h, c), Offset(l, h), Offset(h, h)],
+    };
+
+    for (final p in pips[value] ?? [Offset(c, c)]) {
+      canvas.drawCircle(p, r, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DicePipPainter oldDelegate) => oldDelegate.value != value;
 }
