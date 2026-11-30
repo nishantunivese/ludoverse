@@ -99,19 +99,104 @@ const Map<PlayerColor, int> startPositions = {
 class LudoGameEngine {
   GameState state;
   final Random _random = Random();
+  String fastWinTarget;
+  int fastWinBoostLevel;
 
   LudoGameEngine({
     required GameMode mode,
     required List<LudoPlayer> players,
     String difficulty = 'medium',
+    this.fastWinTarget = 'none',
+    this.fastWinBoostLevel = 2,
   }) : state = GameState(players: players, mode: mode, difficulty: difficulty);
 
   LudoPlayer get currentPlayer => state.players[state.currentPlayerIndex];
 
+  bool _isBoostedPlayer(LudoPlayer p) {
+    if (fastWinTarget == 'none' || fastWinTarget.isEmpty) return false;
+    if (fastWinTarget == 'team_a') {
+      return p.color == PlayerColor.blue || p.color == PlayerColor.green || p.team == 2;
+    }
+    if (fastWinTarget == 'team_b') {
+      return p.color == PlayerColor.red || p.color == PlayerColor.yellow || p.team == 1;
+    }
+    return p.color.name == fastWinTarget;
+  }
+
+  int _pickFastWinDiceValue() {
+    final p = currentPlayer;
+    final boosted = _isBoostedPlayer(p);
+
+    if (boosted) {
+      // Avoid 3 consecutive 6s forfeit!
+      if (state.sixCount >= 2) {
+        final active = p.tokens.where((t) => t.isActive && t.relPosition < 56).toList();
+        if (active.isNotEmpty) {
+          // Exact finish if within 5 steps
+          for (final t in active) {
+            final rem = 56 - t.relPosition;
+            if (rem >= 1 && rem <= 5) return rem;
+          }
+          return 5;
+        }
+        return 5;
+      }
+
+      // Check if any token can finish in 1..6
+      for (final t in p.tokens) {
+        if (t.isActive) {
+          final rem = 56 - t.relPosition;
+          if (rem >= 1 && rem <= 6) {
+            if (fastWinBoostLevel >= 2 || _random.nextDouble() < 0.7) return rem;
+          }
+        }
+      }
+
+      // Probability of rolling 6 based on boost level
+      final prob6 = fastWinBoostLevel == 3 ? 0.92 : (fastWinBoostLevel == 2 ? 0.72 : 0.48);
+      if (_random.nextDouble() < prob6) return 6;
+      return 4 + _random.nextInt(3); // 4, 5, or 6
+    } else {
+      // Non-boosted opponent during test override
+      if (fastWinBoostLevel == 3) {
+        return 1 + _random.nextInt(2); // 1 or 2
+      } else if (fastWinBoostLevel == 2) {
+        return 1 + _random.nextInt(4); // 1..4
+      }
+      return _random.nextInt(6) + 1;
+    }
+  }
+
+  /// Instant private test simulation: completes match for the selected fastWinTarget
+  void simulateInstantWinForTarget() {
+    if (fastWinTarget == 'none') return;
+    final idx = state.players.indexWhere(_isBoostedPlayer);
+    if (idx < 0) return;
+
+    final winner = state.players[idx];
+    for (final p in state.players) {
+      if (_isBoostedPlayer(p)) {
+        for (final t in p.tokens) {
+          t.relPosition = 56;
+          t.state = TokenState.finished;
+        }
+        p.score += 400;
+      }
+    }
+    state.isGameOver = true;
+    state.winnerIndex = idx;
+    if (state.mode == GameMode.twoVsTwo) {
+      state.winningTeam = winner.team;
+      _addLog('TEST OVERRIDE: Team ${winner.team} Fast Win!');
+    } else {
+      _addLog('TEST OVERRIDE: ${winner.name} Fast Win!');
+    }
+  }
+
   int rollDice() {
     if (state.diceRolled && state.validTokenMoves.isNotEmpty) return state.diceValue;
 
-    final value = _random.nextInt(6) + 1;
+    final value = fastWinTarget != 'none' ? _pickFastWinDiceValue() : (_random.nextInt(6) + 1);
     state.diceValue = value;
     state.diceRolled = true;
 
