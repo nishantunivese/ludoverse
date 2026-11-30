@@ -1,0 +1,10 @@
+{
+  "files": {
+    "main.js": "/ludoverse/static/js/main.e69be168.js",
+    "index.html": "/ludoverse/index.html",
+    "main.e69be168.js.map": "/ludoverse/static/js/main.e69be168.js.map"
+  },
+  "entrypoints": [
+    "static/js/main.e69be168.js"
+  ]
+}
