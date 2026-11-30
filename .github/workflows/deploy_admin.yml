@@ -32,6 +32,13 @@ jobs:
           npm install
           CI=false npm run build
 
+      - name: Upload Hostinger ZIP Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LudoVerse-Admin-Hostinger
+          path: admin_dashboard/build/
+          retention-days: 14
+
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:
