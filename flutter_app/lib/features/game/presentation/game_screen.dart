@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../domain/ludo_game_engine.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/services/sound_service.dart';
+import '../../../core/widgets/royal_ludo_background.dart';
 import '../../auth/domain/auth_provider.dart';
 import '../widgets/ludo_board_widget.dart';
 import '../widgets/dice_widget.dart';
@@ -26,6 +28,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   void initState() {
     super.initState();
     _initGame();
+    SoundService.instance.init();
   }
 
   void _initGame() {
@@ -38,26 +41,30 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   GameMode _parseMode(String m) => {
         'one_vs_one': GameMode.oneVsOne,
         'two_vs_two': GameMode.twoVsTwo,
+        'team': GameMode.twoVsTwo,
         'vs_computer': GameMode.vsComputer,
+        'computer': GameMode.vsComputer,
         'with_friends': GameMode.withFriends,
         'online': GameMode.online,
         'classic': GameMode.classic,
+        'local': GameMode.classic,
       }[m] ??
       GameMode.vsComputer;
 
   List<LudoPlayer> _buildPlayers(GameMode mode) {
+    final names = widget.gameConfig['players'] as List<dynamic>?;
     switch (mode) {
       case GameMode.oneVsOne:
         return [
-          LudoPlayer(color: PlayerColor.red, name: 'You'),
-          LudoPlayer(color: PlayerColor.green, name: 'Opponent'),
+          LudoPlayer(color: PlayerColor.red, name: names?[0] as String? ?? 'You'),
+          LudoPlayer(color: PlayerColor.green, name: names?[1] as String? ?? 'Opponent'),
         ];
       case GameMode.twoVsTwo:
         return [
-          LudoPlayer(color: PlayerColor.red, name: 'You (T1)', team: 1),
-          LudoPlayer(color: PlayerColor.blue, name: 'Blue (T2)', team: 2),
-          LudoPlayer(color: PlayerColor.yellow, name: 'Yellow (T1)', team: 1),
-          LudoPlayer(color: PlayerColor.green, name: 'Green (T2)', team: 2),
+          LudoPlayer(color: PlayerColor.blue, name: names?[0] as String? ?? 'Player 1', team: 1),
+          LudoPlayer(color: PlayerColor.red, name: names?[1] as String? ?? 'Player 2', team: 2),
+          LudoPlayer(color: PlayerColor.green, name: names?[2] as String? ?? 'Player 3', team: 1),
+          LudoPlayer(color: PlayerColor.yellow, name: names?[3] as String? ?? 'Player 4', team: 2),
         ];
       case GameMode.vsComputer:
         return [
@@ -68,10 +75,10 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         ];
       default:
         return [
-          LudoPlayer(color: PlayerColor.red, name: 'Red'),
-          LudoPlayer(color: PlayerColor.blue, name: 'Blue'),
-          LudoPlayer(color: PlayerColor.green, name: 'Green'),
-          LudoPlayer(color: PlayerColor.yellow, name: 'Yellow'),
+          LudoPlayer(color: PlayerColor.red, name: names?[0] as String? ?? 'Red'),
+          LudoPlayer(color: PlayerColor.blue, name: names?[1] as String? ?? 'Blue'),
+          LudoPlayer(color: PlayerColor.green, name: names?[2] as String? ?? 'Green'),
+          LudoPlayer(color: PlayerColor.yellow, name: names?[3] as String? ?? 'Yellow'),
         ];
     }
   }
@@ -80,7 +87,10 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     if (_isAnimating || _engine.state.isGameOver) return;
     if (_engine.currentPlayer.isAI) return;
 
-    if (_soundEnabled) HapticFeedback.mediumImpact();
+    if (_soundEnabled) {
+      HapticFeedback.mediumImpact();
+      SoundService.instance.playDiceRoll();
+    }
     setState(() => _isAnimating = true);
     await Future.delayed(const Duration(milliseconds: 350));
     if (!mounted) return;
@@ -88,7 +98,6 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     _engine.rollDice();
     setState(() => _isAnimating = false);
 
-    // If only 1 valid move for human, auto-move after short delay? Better let user tap, or if AI turn started, run AI loop
     await _runAiTurnsIfNeeded();
   }
 
@@ -98,6 +107,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       await Future.delayed(const Duration(milliseconds: 550));
       if (!mounted) return;
 
+      if (_soundEnabled) SoundService.instance.playDiceRoll();
       _engine.rollDice();
       setState(() => _isAnimating = false);
 
@@ -106,8 +116,17 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         if (!mounted) return;
         final aiMove = _engine.aiDecideMove();
         if (aiMove >= 0) {
+          final prevLog = _engine.state.gameLog.isNotEmpty ? _engine.state.gameLog.first : '';
           _engine.moveToken(aiMove);
-          if (_soundEnabled) HapticFeedback.lightImpact();
+          if (_soundEnabled) {
+            final newLog = _engine.state.gameLog.isNotEmpty ? _engine.state.gameLog.first : '';
+            if (newLog != prevLog && (newLog.contains('killed') || newLog.contains('Kill'))) {
+              SoundService.instance.playTokenKill();
+            } else {
+              SoundService.instance.playTokenMove();
+            }
+          }
+          HapticFeedback.lightImpact();
           setState(() {});
         }
       }
@@ -117,8 +136,18 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
   Future<void> _onTokenTap(int tokenIndex) async {
     if (_engine.state.isGameOver || _isAnimating) return;
-    if (_engine.moveToken(tokenIndex)) {
-      if (_soundEnabled) HapticFeedback.selectionClick();
+    final moved = _engine.moveToken(tokenIndex);
+    if (moved) {
+      if (_soundEnabled) {
+        HapticFeedback.selectionClick();
+        // Check game log for kill event
+        final lastLog = _engine.state.gameLog.isNotEmpty ? _engine.state.gameLog.first : '';
+        if (lastLog.contains('killed') || lastLog.contains('Kill')) {
+          SoundService.instance.playTokenKill();
+        } else {
+          SoundService.instance.playTokenMove();
+        }
+      }
       setState(() {});
       if (_engine.state.isGameOver) {
         _checkGameOver();
@@ -133,6 +162,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       final winner = _engine.state.winnerIndex != null ? _engine.state.players[_engine.state.winnerIndex!] : null;
       final didHumanWin = winner != null && !winner.isAI;
       ref.read(authProvider.notifier).recordMatchResult(won: didHumanWin);
+      if (_soundEnabled) SoundService.instance.playWin();
       _showWinDialog();
     }
   }
@@ -140,21 +170,28 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   void _showWinDialog() {
     final winner = _engine.state.winnerIndex != null ? _engine.state.players[_engine.state.winnerIndex!] : null;
     final title = _engine.state.mode == GameMode.twoVsTwo
-        ? 'Team ${_engine.state.winningTeam} Wins!'
-        : '${winner?.name ?? "Winner"} Wins!';
+        ? 'Team ${_engine.state.winningTeam} Wins! 🏆'
+        : '${winner?.name ?? "Winner"} Wins! 🏆';
 
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (_) => AlertDialog(
-        backgroundColor: AppColors.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        backgroundColor: AppTheme.royalBlueMid,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppTheme.gold, width: 2),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text('🏆', style: TextStyle(fontSize: 60)),
             const SizedBox(height: 12),
-            Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.textPrimary)),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppTheme.gold),
+            ),
             const SizedBox(height: 20),
             Row(
               children: [
@@ -171,14 +208,15 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                 Expanded(
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: AppColors.textMuted),
+                      side: const BorderSide(color: AppTheme.gold),
+                      foregroundColor: AppTheme.gold,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     onPressed: () {
                       Navigator.pop(context);
                       context.go('/home');
                     },
-                    child: const Text('HOME', style: TextStyle(color: AppColors.textSecondary)),
+                    child: const Text('HOME'),
                   ),
                 ),
               ],
@@ -195,16 +233,19 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     final currentPlayer = _engine.currentPlayer;
 
     return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(gradient: AppColors.bgGradient),
+      body: RoyalLudoBackground(
         child: SafeArea(
           child: Column(
             children: [
+              // ── Top Bar ────────────────────────────────────────
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                 child: Row(
                   children: [
-                    IconButton(icon: const Icon(Icons.close, color: AppColors.textPrimary), onPressed: _showExitDialog),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, color: AppTheme.offWhite),
+                      onPressed: _showExitDialog,
+                    ),
                     const Spacer(),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -214,31 +255,48 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                         border: Border.all(color: _playerColor(currentPlayer.color).withOpacity(0.6)),
                       ),
                       child: Row(children: [
-                        Container(width: 10, height: 10, decoration: BoxDecoration(color: _playerColor(currentPlayer.color), shape: BoxShape.circle)),
+                        Container(
+                          width: 10, height: 10,
+                          decoration: BoxDecoration(color: _playerColor(currentPlayer.color), shape: BoxShape.circle),
+                        ),
                         const SizedBox(width: 6),
-                        Text("${currentPlayer.name}'s Turn", style: TextStyle(color: _playerColor(currentPlayer.color), fontWeight: FontWeight.w700, fontSize: 13)),
+                        Text(
+                          "${currentPlayer.name}'s Turn",
+                          style: TextStyle(color: _playerColor(currentPlayer.color), fontWeight: FontWeight.w700, fontSize: 13),
+                        ),
                       ]),
                     ),
                     const Spacer(),
                     IconButton(
-                      icon: Icon(_soundEnabled ? Icons.volume_up : Icons.volume_off, color: AppColors.textMuted),
+                      icon: Icon(
+                        _soundEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                        color: AppTheme.offWhite,
+                      ),
                       onPressed: () => setState(() => _soundEnabled = !_soundEnabled),
                     ),
                   ],
                 ),
               ),
+
+              // ── Team Score (2v2 only) ───────────────────────────
               if (gameState.mode == GameMode.twoVsTwo)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Team 1 (Red+Yellow): ${gameState.team1Score}', style: const TextStyle(color: AppColors.redPlayer, fontWeight: FontWeight.w700, fontSize: 12)),
-                      Text('Team 2 (Blue+Green): ${gameState.team2Score}', style: const TextStyle(color: AppColors.bluePlayer, fontWeight: FontWeight.w700, fontSize: 12)),
+                      Text('Team 1 (Blue+Green): ${gameState.team1Score}',
+                          style: const TextStyle(color: AppTheme.tokenBlue, fontWeight: FontWeight.w700, fontSize: 12)),
+                      Text('Team 2 (Red+Yellow): ${gameState.team2Score}',
+                          style: const TextStyle(color: AppTheme.tokenRed, fontWeight: FontWeight.w700, fontSize: 12)),
                     ],
                   ),
                 ),
+
+              // ── Player Panels (top) ────────────────────────────
               PlayerPanelRow(players: gameState.players, currentIndex: gameState.currentPlayerIndex, isTop: true),
+
+              // ── Ludo Board ─────────────────────────────────────
               Expanded(
                 child: Center(
                   child: Padding(
@@ -250,6 +308,8 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                   ),
                 ),
               ),
+
+              // ── Dice ───────────────────────────────────────────
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                 child: Row(
@@ -265,16 +325,20 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                   ],
                 ),
               ),
+
+              // ── Game Log ────────────────────────────────────────
               if (gameState.gameLog.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(
                     gameState.gameLog.first,
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                    style: const TextStyle(color: AppTheme.offWhite, fontSize: 12),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+
+              // ── Player Panels (bottom) ─────────────────────────
               PlayerPanelRow(players: gameState.players, currentIndex: gameState.currentPlayerIndex, isTop: false),
               const SizedBox(height: 8),
             ],
@@ -285,19 +349,23 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   }
 
   Color _playerColor(PlayerColor c) => {
-        PlayerColor.red: AppColors.redPlayer,
-        PlayerColor.blue: AppColors.bluePlayer,
-        PlayerColor.green: AppColors.greenPlayer,
-        PlayerColor.yellow: AppColors.yellowPlayer,
+        PlayerColor.red: AppTheme.tokenRed,
+        PlayerColor.blue: AppTheme.tokenBlue,
+        PlayerColor.green: AppTheme.tokenGreen,
+        PlayerColor.yellow: AppTheme.tokenYellow,
       }[c]!;
 
   void _showExitDialog() {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: AppColors.card,
-        title: const Text('Exit Game?', style: TextStyle(color: AppColors.textPrimary)),
-        content: const Text('Your match progress will be lost.', style: TextStyle(color: AppColors.textSecondary)),
+        backgroundColor: AppTheme.royalBlueMid,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppTheme.gold, width: 1.5),
+        ),
+        title: const Text('Exit Game?', style: TextStyle(color: AppTheme.gold)),
+        content: const Text('Your match progress will be lost.', style: TextStyle(color: AppTheme.offWhite)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Stay')),
           TextButton(
@@ -305,7 +373,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
               Navigator.pop(context);
               context.go('/home');
             },
-            child: const Text('Exit', style: TextStyle(color: AppColors.danger)),
+            child: const Text('Exit', style: TextStyle(color: AppTheme.errorRed)),
           ),
         ],
       ),

@@ -284,6 +284,23 @@ class MainActivity: FlutterActivity() {{
                     f.write(main_activity_code)
                 print(f"Patched {path} with package '{pkg}' to explicitly allow screenshots!")
 
+def patch_app_icon():
+    print("=== Patching Android launcher icons from assets/images/app_icon.png ===")
+    src_icon = "assets/images/app_icon.png"
+    if not os.path.exists(src_icon):
+        print("app_icon.png not found, skipping icon patch.")
+        return
+    import shutil
+    res_dir = "android/app/src/main/res"
+    if not os.path.exists(res_dir):
+        return
+    for root, dirs, files in os.walk(res_dir):
+        for f in files:
+            if f in ("ic_launcher.png", "ic_launcher_round.png"):
+                dst = os.path.join(root, f)
+                shutil.copyfile(src_icon, dst)
+                print(f"Replaced {dst}")
+
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "--all"
     if mode in ("--project-only", "--all"):
@@ -291,5 +308,6 @@ if __name__ == "__main__":
         patch_app_build_gradle()
         patch_manifest()
         patch_main_activity()
+        patch_app_icon()
     if mode in ("--cache-only", "--all"):
         patch_pub_cache()

@@ -1,82 +1,101 @@
 import 'package:flutter/material.dart';
 
-class AppColors {
-  static const background = Color(0xFF0D0D1A);
-  static const surface = Color(0xFF1A1A2E);
-  static const card = Color(0xFF16213E);
-  static const primary = Color(0xFF7C4DFF);
-  static const primaryLight = Color(0xFF9C6FFF);
-  static const secondary = Color(0xFFFFD700);
-  static const accent = Color(0xFF00E5FF);
-  static const redPlayer = Color(0xFFE53935);
-  static const bluePlayer = Color(0xFF1E88E5);
-  static const greenPlayer = Color(0xFF43A047);
-  static const yellowPlayer = Color(0xFFFFB300);
-  static const textPrimary = Color(0xFFFFFFFF);
-  static const textSecondary = Color(0xFFB0B0CC);
-  static const textMuted = Color(0xFF6B6B8A);
-  static const boardBg = Color(0xFFF5F0E8);
-  static const safeZone = Color(0xFF4CAF50);
-  static const homeZone = Color(0xFFFFFFFF);
-  static const success = Color(0xFF4CAF50);
-  static const danger = Color(0xFFEF5350);
-  static const goldCoin = Color(0xFFFFD700);
-
-  static LinearGradient get primaryGradient => const LinearGradient(
-        colors: [Color(0xFF7C4DFF), Color(0xFF9C6FFF)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      );
-
-  static LinearGradient get bgGradient => const LinearGradient(
-        colors: [Color(0xFF0D0D1A), Color(0xFF1A1A2E)],
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-      );
-}
-
 class AppTheme {
-  static ThemeData get darkTheme => ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: AppColors.background,
-        primaryColor: AppColors.primary,
-        colorScheme: const ColorScheme.dark(
-          primary: AppColors.primary,
-          secondary: AppColors.secondary,
-          surface: AppColors.surface,
+  // ── Royal Blue + Gold Palette ──────────────────────────────
+  static const Color royalBlue      = Color(0xFF04194D);
+  static const Color royalBlueMid   = Color(0xFF0A2A6E);
+  static const Color royalBlueLight = Color(0xFF1A3F8F);
+  static const Color gold           = Color(0xFFFFD700);
+  static const Color goldDark       = Color(0xFFC8A000);
+  static const Color goldLight      = Color(0xFFFFE855);
+  static const Color white          = Color(0xFFFFFFFF);
+  static const Color offWhite       = Color(0xFFF0F4FF);
+  static const Color errorRed       = Color(0xFFFF3B30);
+  static const Color successGreen   = Color(0xFF34C759);
+
+  // Token colors
+  static const Color tokenRed    = Color(0xFFE53935);
+  static const Color tokenGreen  = Color(0xFF43A047);
+  static const Color tokenBlue   = Color(0xFF1E88E5);
+  static const Color tokenYellow = Color(0xFFFDD835);
+
+  static ThemeData get dark {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: royalBlue,
+      primaryColor: royalBlueMid,
+      colorScheme: const ColorScheme.dark(
+        primary: gold,
+        secondary: goldLight,
+        surface: royalBlueMid,
+        background: royalBlue,
+        error: errorRed,
+        onPrimary: royalBlue,
+        onSecondary: royalBlue,
+        onSurface: white,
+        onBackground: white,
+      ),
+      fontFamily: 'Roboto',
+      textTheme: const TextTheme(
+        displayLarge: TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: gold, letterSpacing: 1.5),
+        displayMedium: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: gold),
+        displaySmall: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: white),
+        headlineLarge: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: gold),
+        headlineMedium: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: white),
+        bodyLarge: TextStyle(fontSize: 16, color: white),
+        bodyMedium: TextStyle(fontSize: 14, color: offWhite),
+        labelLarge: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: royalBlue),
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: royalBlueMid,
+        foregroundColor: gold,
+        elevation: 0,
+        centerTitle: true,
+        titleTextStyle: TextStyle(
+          fontSize: 20, fontWeight: FontWeight.w800,
+          color: gold, letterSpacing: 1.2,
         ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          centerTitle: true,
-          titleTextStyle: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-          ),
-          iconTheme: IconThemeData(color: AppColors.textPrimary),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: gold,
+          foregroundColor: royalBlue,
+          elevation: 6,
+          shadowColor: goldDark,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 1),
         ),
-        cardTheme: CardThemeData(
-          color: AppColors.card,
-          elevation: 8,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      cardTheme: const CardThemeData(
+        color: royalBlueMid,
+        elevation: 8,
+        shadowColor: Colors.black54,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+          side: BorderSide(color: gold, width: 1.5),
         ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: royalBlueLight,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: gold, width: 1.5),
         ),
-        textTheme: const TextTheme(
-          headlineLarge: TextStyle(color: AppColors.textPrimary, fontSize: 32, fontWeight: FontWeight.w900),
-          headlineMedium: TextStyle(color: AppColors.textPrimary, fontSize: 24, fontWeight: FontWeight.w700),
-          bodyLarge: TextStyle(color: AppColors.textPrimary, fontSize: 16),
-          bodyMedium: TextStyle(color: AppColors.textSecondary, fontSize: 14),
-          labelLarge: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w600),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: gold, width: 1.5),
         ),
-        fontFamily: 'Roboto',
-      );
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: goldLight, width: 2),
+        ),
+        labelStyle: const TextStyle(color: offWhite),
+        hintStyle: TextStyle(color: offWhite.withOpacity(0.5)),
+        prefixIconColor: gold,
+      ),
+    );
+  }
 }
