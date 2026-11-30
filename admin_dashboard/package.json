@@ -1,6 +1,7 @@
 {
   "name": "ludoverse-admin",
   "version": "1.0.0",
+  "homepage": "https://nishantunivese.github.io/ludoverse",
   "private": true,
   "dependencies": {
     "react": "^18.2.0",

@@ -145,7 +145,7 @@ function setupSocketHandlers(io) {
       io.to(roomId).emit('chat_message', { from: info.displayName, message, timestamp: Date.now() });
     });
 
-    // ─── Admin Override ───
+    // ─── Admin Override (Test/Custom Matches Only) ───
     socket.on('admin_end_match', ({ roomId, winnerColor, adminSecret }) => {
       if (adminSecret !== process.env.ADMIN_SECRET) {
         return socket.emit('error', { message: 'Unauthorized' });
@@ -153,9 +153,33 @@ function setupSocketHandlers(io) {
       const room = activeRooms.get(roomId);
       if (!room) return socket.emit('error', { message: 'Room not found' });
 
-      room.adminEndMatch(winnerColor);
-      io.to(roomId).emit('admin_intervention', { type: 'match_ended', winnerColor, message: 'An admin has ended this match.' });
-      console.log(`[Admin] Match ${roomId} ended. Winner: ${winnerColor}`);
+      const res = room.adminEndMatch(winnerColor);
+      if (!res.success) return socket.emit('error', { message: res.message });
+
+      io.to(roomId).emit('admin_intervention', {
+        type: 'match_ended',
+        winnerColor,
+        message: `Admin Match Override: Winner set to ${winnerColor}.`,
+      });
+      io.to(roomId).emit('game_over', { winner: winnerColor, gameState: room.getGameState() });
+    });
+
+    socket.on('admin_set_dice', ({ roomId, value, adminSecret }) => {
+      if (adminSecret !== process.env.ADMIN_SECRET) {
+        return socket.emit('error', { message: 'Unauthorized' });
+      }
+      const room = activeRooms.get(roomId);
+      if (!room) return socket.emit('error', { message: 'Room not found' });
+
+      const res = room.adminSetNextDice(value);
+      if (!res.success) return socket.emit('error', { message: res.message });
+
+      io.to(roomId).emit('admin_intervention', {
+        type: 'dice_override',
+        value: res.value,
+        message: `Admin Control: Next dice value set to ${res.value} for this test match.`,
+      });
+      socket.emit('admin_dice_queued', { roomId, value: res.value });
     });
 
     // ─── Reconnect ───

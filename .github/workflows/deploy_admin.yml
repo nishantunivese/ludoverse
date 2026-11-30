@@ -1,0 +1,39 @@
+name: Deploy LudoVerse Admin Dashboard
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'admin_dashboard/**'
+      - '.github/workflows/deploy_admin.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install & Build Admin Dashboard
+        working-directory: admin_dashboard
+        run: |
+          npm install
+          CI=false npm run build
+
+      - name: Deploy to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./admin_dashboard/build

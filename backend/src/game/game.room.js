@@ -15,6 +15,11 @@ class GameRoom {
     this.gameState = null;
     this.createdAt = Date.now();
     this.auditLog = [];
+    this.forcedDiceQueue = [];
+  }
+
+  get isOverrideEligible() {
+    return this.mode === 'test' || this.mode === 'with_friends' || this.mode === 'custom';
   }
 
   addPlayer(playerInfo) {
@@ -74,7 +79,9 @@ class GameRoom {
     if (this.gameState.currentColor !== color) return { success: false, message: 'Not your turn' };
     if (this.gameState.diceRolled) return { success: false, message: 'Dice already rolled' };
 
-    const value = Math.floor(Math.random() * 6) + 1;
+    const value = this.isOverrideEligible && this.forcedDiceQueue.length > 0
+      ? this.forcedDiceQueue.shift()
+      : Math.floor(Math.random() * 6) + 1;
     this.gameState.diceValue = value;
     this.gameState.diceRolled = true;
 
@@ -211,11 +218,28 @@ class GameRoom {
     this.gameState.turn++;
   }
 
-  adminEndMatch(winnerColor) {
-    if (!this.gameState) return;
+  adminSetNextDice(value, adminName = 'admin') {
+    if (!this.isOverrideEligible) {
+      return { success: false, message: 'Dice override is only allowed in test/custom matches, never in public matches.' };
+    }
+    const dice = Number(value);
+    if (!Number.isInteger(dice) || dice < 1 || dice > 6) {
+      return { success: false, message: 'Dice value must be between 1 and 6' };
+    }
+    this.forcedDiceQueue.push(dice);
+    this.auditLog.push({ action: 'admin_dice_override', admin: adminName, value: dice, timestamp: Date.now() });
+    return { success: true, value: dice };
+  }
+
+  adminEndMatch(winnerSelection, adminName = 'admin') {
+    if (!this.isOverrideEligible) {
+      return { success: false, message: 'Match override is only allowed in test/custom matches.' };
+    }
+    if (!this.gameState) return { success: false, message: 'Game not started' };
     this.gameState.isGameOver = true;
-    this.gameState.winner = winnerColor;
-    this.auditLog.push({ action: 'admin_end_match', winnerColor, timestamp: Date.now() });
+    this.gameState.winner = winnerSelection;
+    this.auditLog.push({ action: 'admin_end_match', admin: adminName, winnerSelection, timestamp: Date.now() });
+    return { success: true, winner: winnerSelection };
   }
 
   getGameState() { return this.gameState; }
