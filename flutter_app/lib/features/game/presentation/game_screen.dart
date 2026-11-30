@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/services/sound_service.dart';
 import '../../../core/widgets/royal_ludo_background.dart';
 import '../../auth/domain/auth_provider.dart';
+import '../../admin/domain/admin_config_provider.dart';
 import '../widgets/animated_board_widget.dart';
 import '../widgets/animated_dice_widget.dart';
 
@@ -44,7 +45,15 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   void _initGame() {
     final mode = _parseMode(widget.gameConfig['mode'] as String? ?? 'vs_computer');
     final difficulty = widget.gameConfig['difficulty'] as String? ?? 'medium';
-    _engine = LudoGameEngine(mode: mode, players: _buildPlayers(mode), difficulty: difficulty);
+    final admin = ref.read(adminConfigProvider);
+    final useOverride = admin.privateTestModeEnabled && admin.fastWinTarget != 'none';
+    _engine = LudoGameEngine(
+      mode: mode,
+      players: _buildPlayers(mode),
+      difficulty: difficulty,
+      fastWinTarget: useOverride ? admin.fastWinTarget : 'none',
+      fastWinBoostLevel: admin.fastWinBoostLevel,
+    );
     _lastMovedPlayerIndex = null;
     _lastMovedTokenIndex = null;
     _prevRelPosition = null;
@@ -231,12 +240,19 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       final winner = _engine.state.winnerIndex != null ? _engine.state.players[_engine.state.winnerIndex!] : null;
       final didHumanWin = winner != null && !winner.isAI;
       ref.read(authProvider.notifier).recordMatchResult(won: didHumanWin);
+      final winLabel = _engine.state.mode == GameMode.twoVsTwo
+          ? 'Team ${_engine.state.winningTeam == 2 ? "A" : "B"} Wins!'
+          : '${winner?.name ?? "Winner"} Wins!';
+      ref.read(adminConfigProvider.notifier).recordMatchResult(
+            mode: _engine.state.mode.name,
+            winner: winLabel,
+            wasTestOverride: _engine.fastWinTarget != 'none',
+            targetUsed: _engine.fastWinTarget != 'none' ? _engine.fastWinTarget : null,
+          );
       if (_soundEnabled) SoundService.instance.playWin();
       setState(() {
         _showWin = true;
-        _winText = _engine.state.mode == GameMode.twoVsTwo
-            ? 'Team ${_engine.state.winningTeam == 2 ? "A" : "B"} Wins!'
-            : '${winner?.name ?? "Winner"} Wins!';
+        _winText = winLabel;
       });
     }
   }
@@ -331,6 +347,38 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                   ),
                 ),
               ),
+
+              // ── Private Test Fast-Win Pill (only when Test Mode Override active) ──
+              if (_engine.fastWinTarget != 'none')
+                Positioned(
+                  top: 8,
+                  right: 12,
+                  child: GestureDetector(
+                    onTap: () {
+                      _engine.simulateInstantWinForTarget();
+                      _checkGameOver();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF07235C).withOpacity(0.9),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppTheme.gold, width: 1.5),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.bolt_rounded, color: AppTheme.gold, size: 15),
+                          const SizedBox(width: 4),
+                          Text(
+                            'FAST WIN: ${_engine.fastWinTarget.toUpperCase()}',
+                            style: const TextStyle(color: AppTheme.gold, fontSize: 10, fontWeight: FontWeight.w900),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
 
               // ── Win Celebration Overlay ─────────────────────────
               if (_showWin) _buildWinOverlay(),
