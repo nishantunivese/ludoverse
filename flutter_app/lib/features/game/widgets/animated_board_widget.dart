@@ -4,11 +4,7 @@ import '../domain/ludo_game_engine.dart';
 import '../../../core/theme/app_theme.dart';
 import 'ludo_board_widget.dart';
 
-/// Animated Ludo King board with:
-/// - Active player home-base dark pulse
-/// - Cell-by-cell hop-by-hop token movement
-/// - Player edge labels, 2v2 A/B badges, entry arrows, hollow stars
-/// - 3D teardrop pin tokens + golden highlight rings
+/// Animated Ludo King board — Ludo King flat-circle tokens, cell-by-cell hop animation
 class AnimatedLudoBoardWidget extends StatefulWidget {
   final GameState gameState;
   final Function(int tokenIndex) onTokenTap;
@@ -65,11 +61,7 @@ class _AnimatedLudoBoardWidgetState extends State<AnimatedLudoBoardWidget>
         final animToken = _animatedTokens[key]!;
         final isThisToken = pi == widget.lastMovedTokenPlayerIndex && ti == widget.lastMovedTokenIndex;
         if (animate && isThisToken && widget.prevRelPosition != null) {
-          animToken.animateCellByCell(
-            token,
-            widget.prevRelPosition!,
-            widget.wasKill,
-          );
+          animToken.animateCellByCell(token, widget.prevRelPosition!, widget.wasKill);
         } else {
           animToken.snapTo(token);
         }
@@ -93,35 +85,39 @@ class _AnimatedLudoBoardWidgetState extends State<AnimatedLudoBoardWidget>
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
-          border: Border.all(color: Colors.white, width: 2),
+          border: Border.all(color: const Color(0xFFDAA520), width: 3),
+          borderRadius: BorderRadius.circular(4),
           boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 16, offset: Offset(0, 6))],
         ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final size = constraints.biggest;
-            final c = size.width / 15;
-            final listenables = <Listenable>[
-              _pulseCtrl,
-              ..._animatedTokens.values.map((at) => at.ctrl),
-            ];
-            return GestureDetector(
-              onTapDown: (details) => _handleTap(details.localPosition, size),
-              child: AnimatedBuilder(
-                animation: Listenable.merge(listenables),
-                builder: (context, _) {
-                  return CustomPaint(
-                    size: size,
-                    painter: AnimatedBoardPainter(
-                      gameState: widget.gameState,
-                      animatedTokens: _animatedTokens,
-                      cellSize: c,
-                      pulseValue: _pulseCtrl.value,
-                    ),
-                  );
-                },
-              ),
-            );
-          },
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(2),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final size = constraints.biggest;
+              final c = size.width / 15;
+              final listenables = <Listenable>[
+                _pulseCtrl,
+                ..._animatedTokens.values.map((at) => at.ctrl),
+              ];
+              return GestureDetector(
+                onTapDown: (details) => _handleTap(details.localPosition, size),
+                child: AnimatedBuilder(
+                  animation: Listenable.merge(listenables),
+                  builder: (context, _) {
+                    return CustomPaint(
+                      size: size,
+                      painter: AnimatedBoardPainter(
+                        gameState: widget.gameState,
+                        animatedTokens: _animatedTokens,
+                        cellSize: c,
+                        pulseValue: _pulseCtrl.value,
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -167,8 +163,8 @@ class _AnimatedToken {
     final a = _waypoints[idx];
     final b = _waypoints[idx + 1];
     final base = Offset.lerp(a, b, localT)!;
-    // Vertical hop arc per cell
-    final hopY = -0.35 * math.sin(localT * math.pi);
+    // Slight vertical bounce arc per cell hop
+    final hopY = -0.3 * math.sin(localT * math.pi);
     return Offset(base.dx, base.dy + hopY);
   }
 
@@ -186,7 +182,6 @@ class _AnimatedToken {
 
     final List<Offset> pts = [];
     if (prevRel < 0) {
-      // Coming out of home base to start square (0)
       pts.add(_gridOffsetForRel(token.color, token.index, -1, TokenState.home));
       pts.add(_gridOffsetForRel(token.color, token.index, 0, TokenState.active));
     } else {
@@ -211,18 +206,19 @@ class _AnimatedToken {
 
   static Offset _gridOffsetForRel(PlayerColor color, int index, int rel, TokenState state) {
     if (state == TokenState.home || rel < 0) {
-      final bases = {
-        PlayerColor.red: const Offset(1.0, 1.0),
-        PlayerColor.green: const Offset(10.0, 1.0),
+      // 2x2 grid in each corner home base
+      final Map<PlayerColor, Offset> bases = {
+        PlayerColor.red: const Offset(2.0, 2.0),
+        PlayerColor.green: const Offset(10.0, 2.0),
         PlayerColor.yellow: const Offset(10.0, 10.0),
-        PlayerColor.blue: const Offset(1.0, 10.0),
+        PlayerColor.blue: const Offset(2.0, 10.0),
       };
       final base = bases[color]!;
-      final offsets = [
-        const Offset(1.0, 1.0),
-        const Offset(3.0, 1.0),
-        const Offset(1.0, 3.0),
-        const Offset(3.0, 3.0),
+      final List<Offset> offsets = [
+        const Offset(0, 0),
+        const Offset(2.0, 0),
+        const Offset(0, 2.0),
+        const Offset(2.0, 2.0),
       ];
       return base + offsets[index];
     }
@@ -258,121 +254,72 @@ class AnimatedBoardPainter extends CustomPainter {
     required this.pulseValue,
   });
 
-  static const Color kRed = Color(0xFFE50000);
-  static const Color kGreen = Color(0xFF009B1E);
-  static const Color kYellow = Color(0xFFFFD600);
-  static const Color kBlue = Color(0xFF0088E8);
+  static const Color kRed = Color(0xFFE8192C);
+  static const Color kGreen = Color(0xFF00A650);
+  static const Color kYellow = Color(0xFFFFCC00);
+  static const Color kBlue = Color(0xFF0070C0);
+
+  static const Color kRedLight = Color(0xFFF5A0A8);
+  static const Color kGreenLight = Color(0xFF90D4A8);
+  static const Color kYellowLight = Color(0xFFF5D870);
+  static const Color kBlueLight = Color(0xFF90C0E8);
 
   @override
   void paint(Canvas canvas, Size size) {
     final c = cellSize;
     final activeColor = gameState.players[gameState.currentPlayerIndex].color;
 
+    // Draw home bases first (they may pulse for active player)
+    _drawHomeBase(canvas, c, kRed, kRedLight, 0, 0, activeColor == PlayerColor.red);
+    _drawHomeBase(canvas, c, kGreen, kGreenLight, 9, 0, activeColor == PlayerColor.green);
+    _drawHomeBase(canvas, c, kYellow, kYellowLight, 9, 9, activeColor == PlayerColor.yellow);
+    _drawHomeBase(canvas, c, kBlue, kBlueLight, 0, 9, activeColor == PlayerColor.blue);
     _drawTrackCells(canvas, c);
-    _drawHomeBase(canvas, c, _pulsedColor(kRed, activeColor == PlayerColor.red), 0, 0);
-    _drawHomeBase(canvas, c, _pulsedColor(kGreen, activeColor == PlayerColor.green), 9, 0);
-    _drawHomeBase(canvas, c, _pulsedColor(kYellow, activeColor == PlayerColor.yellow), 9, 9);
-    _drawHomeBase(canvas, c, _pulsedColor(kBlue, activeColor == PlayerColor.blue), 0, 9);
-    _drawPlayerLabelsAndBadges(canvas, c);
+    _drawPlayerLabels(canvas, c);
     _drawCenterHome(canvas, c);
     _drawPulsingHighlights(canvas, c);
     _drawAnimatedTokens(canvas, c);
   }
 
-  /// Darkens the active player's 6x6 home base smoothly like Ludo King (f_05.jpg).
-  Color _pulsedColor(Color base, bool isActive) {
-    if (!isActive) return base;
-    final dark = Color.lerp(base, Colors.black, 0.52)!;
-    return Color.lerp(base, dark, pulseValue)!;
-  }
+  void _drawHomeBase(Canvas canvas, double c, Color color, Color lightColor, int col, int row, bool isActive) {
+    // Pulse: active player's home gets slightly dim
+    final drawColor = isActive
+        ? Color.lerp(color, Colors.black, 0.25 * pulseValue)!
+        : color;
 
-  void _drawPulsingHighlights(Canvas canvas, double c) {
-    final currentPlayer = gameState.players[gameState.currentPlayerIndex];
-    for (final idx in gameState.validTokenMoves) {
-      final token = currentPlayer.tokens[idx];
-      final tokenPos = LudoBoardWidget.getTokenOffset(token, c);
-      final r = c * (0.50 + 0.14 * pulseValue);
-      canvas.drawCircle(
-        tokenPos,
-        r,
-        Paint()
-          ..color = AppTheme.gold.withOpacity(0.65)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.8,
-      );
-    }
-  }
-
-  void _drawAnimatedTokens(Canvas canvas, double c) {
-    for (int pi = 0; pi < gameState.players.length; pi++) {
-      final player = gameState.players[pi];
-      final color = _playerColor(player.color);
-      for (int ti = 0; ti < player.tokens.length; ti++) {
-        final token = player.tokens[ti];
-        if (token.isFinished) continue;
-        final key = '${pi}_$ti';
-        final at = animatedTokens[key];
-        final rawPos = at != null ? at.currentGridOffset : _fallbackOffset(token, c);
-        final pos = Offset(rawPos.dx * c, rawPos.dy * c);
-
-        if (at?.isKillFlash == true) {
-          canvas.drawCircle(pos, c * 0.65, Paint()..color = Colors.red.withOpacity(0.6));
-        }
-
-        _drawPinToken(canvas, pos, color, c * 0.44);
-      }
-    }
-  }
-
-  Offset _fallbackOffset(LudoToken token, double c) {
-    final off = LudoBoardWidget.getTokenOffset(token, c);
-    return Offset(off.dx / c, off.dy / c);
-  }
-
-  void _drawPinToken(Canvas canvas, Offset pos, Color color, double r) {
-    final head = Offset(pos.dx, pos.dy - r * 0.18);
-    final tip = Offset(pos.dx, pos.dy + r * 0.92);
-    final pinPath = Path()
-      ..moveTo(tip.dx, tip.dy)
-      ..quadraticBezierTo(head.dx - r * 0.95, head.dy + r * 0.35, head.dx - r * 0.85, head.dy)
-      ..arcToPoint(Offset(head.dx + r * 0.85, head.dy), radius: Radius.circular(r * 0.85), clockwise: true)
-      ..quadraticBezierTo(head.dx + r * 0.95, head.dy + r * 0.35, tip.dx, tip.dy)
-      ..close();
-    canvas.drawPath(pinPath.shift(const Offset(1.5, 2)), Paint()..color = Colors.black45);
-    canvas.drawPath(pinPath, Paint()..color = Colors.white);
-    canvas.drawPath(pinPath, Paint()..color = Colors.grey.shade700..style = PaintingStyle.stroke..strokeWidth = 1.1);
-    canvas.drawCircle(head, r * 0.48, Paint()..color = color);
-    canvas.drawCircle(Offset(head.dx - r * 0.14, head.dy - r * 0.14), r * 0.15, Paint()..color = Colors.white.withOpacity(0.55));
-  }
-
-  void _drawHomeBase(Canvas canvas, double c, Color color, int col, int row) {
     final rect = Rect.fromLTWH(col * c, row * c, 6 * c, 6 * c);
-    canvas.drawRect(rect, Paint()..color = color);
-    canvas.drawRect(rect, Paint()..color = Colors.black26..style = PaintingStyle.stroke..strokeWidth = 0.8);
-    final innerRect = Rect.fromLTWH((col + 1) * c, (row + 1) * c, 4 * c, 4 * c);
-    canvas.drawRect(innerRect, Paint()..color = Colors.white);
+    canvas.drawRect(rect, Paint()..color = drawColor);
+
+    // Inner white rounded square
+    final innerRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH((col + 1) * c + 2, (row + 1) * c + 2, 4 * c - 4, 4 * c - 4),
+      Radius.circular(c * 0.25),
+    );
+    canvas.drawRRect(innerRect, Paint()..color = Colors.white);
+
+    // 4 token slots (rings with no token drawn here — tokens drawn separately)
     for (int i = 0; i < 2; i++) {
       for (int j = 0; j < 2; j++) {
         final cx = (col + 2.0 + i * 2) * c;
         final cy = (row + 2.0 + j * 2) * c;
-        canvas.drawCircle(Offset(cx, cy), c * 0.48, Paint()..color = color);
-        canvas.drawCircle(Offset(cx, cy), c * 0.36, Paint()..color = Colors.white);
+        canvas.drawCircle(Offset(cx, cy), c * 0.44, Paint()..color = color);
+        canvas.drawCircle(Offset(cx, cy), c * 0.38, Paint()..color = lightColor);
+        canvas.drawCircle(Offset(cx, cy), c * 0.22, Paint()..color = Colors.white);
       }
     }
   }
 
-  void _drawPlayerLabelsAndBadges(Canvas canvas, double c) {
+  void _drawPlayerLabels(Canvas canvas, double c) {
     String nameOf(PlayerColor col, String fallback) {
       for (final p in gameState.players) {
         if (p.color == col) return p.name;
       }
       return fallback;
     }
-
-    _drawText(canvas, nameOf(PlayerColor.blue, 'Player 1'), Offset(c * 3.0, c * 14.5), c * 0.58, Colors.white, 0);
-    _drawText(canvas, nameOf(PlayerColor.red, 'Player 2'), Offset(c * 0.5, c * 3.0), c * 0.58, Colors.white, -1.5708);
-    _drawText(canvas, nameOf(PlayerColor.green, 'Player 3'), Offset(c * 12.0, c * 0.5), c * 0.58, Colors.white, 3.14159);
-    _drawText(canvas, nameOf(PlayerColor.yellow, 'Player 4'), Offset(c * 14.5, c * 12.0), c * 0.58, Colors.white, -1.5708);
+    _drawText(canvas, nameOf(PlayerColor.blue, 'Player 1'), Offset(c * 3.0, c * 14.5), c * 0.52, Colors.white, 0);
+    _drawText(canvas, nameOf(PlayerColor.red, 'Player 2'), Offset(c * 0.5, c * 3.0), c * 0.52, Colors.white, -1.5708);
+    _drawText(canvas, nameOf(PlayerColor.green, 'Player 3'), Offset(c * 12.0, c * 0.5), c * 0.52, Colors.white, 3.14159);
+    _drawText(canvas, nameOf(PlayerColor.yellow, 'Player 4'), Offset(c * 14.5, c * 12.0), c * 0.52, Colors.white, -1.5708);
 
     if (gameState.mode == GameMode.twoVsTwo) {
       _drawTeamBadge(canvas, Offset(c * 5.35, c * 9.65), 'A', kGreen, c);
@@ -392,12 +339,8 @@ class AnimatedBoardPainter extends CustomPainter {
     final tp = TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(
-          fontSize: fontSize,
-          fontWeight: FontWeight.w800,
-          color: color,
-          shadows: const [Shadow(color: Colors.black54, blurRadius: 2, offset: Offset(0.5, 0.5))],
-        ),
+        style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w800, color: color,
+            shadows: const [Shadow(color: Colors.black54, blurRadius: 2, offset: Offset(0.5, 0.5))]),
       ),
       textDirection: TextDirection.ltr,
       maxLines: 1,
@@ -415,6 +358,21 @@ class AnimatedBoardPainter extends CustomPainter {
     _drawTriangle(canvas, Offset(6 * c, 6 * c), Offset(9 * c, 6 * c), center, kGreen);
     _drawTriangle(canvas, Offset(9 * c, 6 * c), Offset(9 * c, 9 * c), center, kYellow);
     _drawTriangle(canvas, Offset(6 * c, 9 * c), Offset(9 * c, 9 * c), center, kBlue);
+    canvas.drawCircle(center, c * 0.55, Paint()..color = Colors.white.withOpacity(0.9));
+    _drawStar(canvas, center, c * 0.5, c * 0.22);
+  }
+
+  void _drawStar(Canvas canvas, Offset center, double outerR, double innerR) {
+    final path = Path();
+    for (int i = 0; i < 10; i++) {
+      final r = i.isEven ? outerR : innerR;
+      final angle = -math.pi / 2 + i * math.pi / 5;
+      final x = center.dx + r * math.cos(angle);
+      final y = center.dy + r * math.sin(angle);
+      if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+    }
+    path.close();
+    canvas.drawPath(path, Paint()..color = Colors.amber.shade700);
   }
 
   void _drawTriangle(Canvas canvas, Offset p1, Offset p2, Offset p3, Color color) {
@@ -435,9 +393,11 @@ class AnimatedBoardPainter extends CustomPainter {
     _fillCell(canvas, c, const Offset(8, 1), kGreen);
     _fillCell(canvas, c, const Offset(13, 8), kYellow);
     _fillCell(canvas, c, const Offset(6, 13), kBlue);
+
     kHomeLaneCells.forEach((color, cells) {
+      final pc = _playerColor(color);
       for (final cell in cells) {
-        _fillCell(canvas, c, cell, _playerColor(color));
+        _fillCell(canvas, c, cell, pc.withOpacity(0.65));
       }
     });
 
@@ -449,7 +409,7 @@ class AnimatedBoardPainter extends CustomPainter {
     for (final pos in [8, 21, 34, 47]) {
       final cell = kOuterTrackCells[pos];
       final center = Offset((cell.dx + 0.5) * c, (cell.dy + 0.5) * c);
-      _drawStar(canvas, center, c * 0.36);
+      _drawStar(canvas, center, c * 0.36, c * 0.16);
     }
   }
 
@@ -468,18 +428,66 @@ class AnimatedBoardPainter extends CustomPainter {
     canvas.drawRect(rect, Paint()..color = Colors.grey.shade400..style = PaintingStyle.stroke..strokeWidth = 0.7);
   }
 
-  void _drawStar(Canvas canvas, Offset center, double r) {
-    final path = Path();
-    final inner = r * 0.45;
-    for (int i = 0; i < 10; i++) {
-      final angle = -math.pi / 2 + i * math.pi / 5;
-      final rad = i.isEven ? r : inner;
-      final x = center.dx + rad * math.cos(angle);
-      final y = center.dy + rad * math.sin(angle);
-      if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+  void _drawPulsingHighlights(Canvas canvas, double c) {
+    final currentPlayer = gameState.players[gameState.currentPlayerIndex];
+    for (final idx in gameState.validTokenMoves) {
+      final token = currentPlayer.tokens[idx];
+      if (token.isAtHome) continue; // home tokens don't get ring, they flash differently
+      final tokenPos = LudoBoardWidget.getTokenOffset(token, c);
+      final r = c * (0.46 + 0.10 * pulseValue);
+      canvas.drawCircle(tokenPos, r,
+          Paint()..color = Colors.amber.withOpacity(0.7)..style = PaintingStyle.stroke..strokeWidth = 2.5);
     }
-    path.close();
-    canvas.drawPath(path, Paint()..color = Colors.grey.shade500..style = PaintingStyle.stroke..strokeWidth = 1.2);
+  }
+
+  void _drawAnimatedTokens(Canvas canvas, double c) {
+    for (int pi = 0; pi < gameState.players.length; pi++) {
+      final player = gameState.players[pi];
+      final color = _playerColor(player.color);
+      final lightColor = _playerLightColor(player.color);
+      for (int ti = 0; ti < player.tokens.length; ti++) {
+        final token = player.tokens[ti];
+        if (token.isFinished) continue;
+        final key = '${pi}_$ti';
+        final at = animatedTokens[key];
+        final rawPos = at != null ? at.currentGridOffset : _fallbackOffset(token, c);
+        final pos = Offset(rawPos.dx * c, rawPos.dy * c);
+
+        // Kill flash
+        if (at?.isKillFlash == true) {
+          canvas.drawCircle(pos, c * 0.65, Paint()..color = Colors.red.withOpacity(0.55));
+        }
+
+        final isHome = token.isAtHome;
+        _drawCircleToken(canvas, pos, color, lightColor, c * 0.42, isHome);
+      }
+    }
+  }
+
+  Offset _fallbackOffset(LudoToken token, double c) {
+    final off = LudoBoardWidget.getTokenOffset(token, c);
+    return Offset(off.dx / c, off.dy / c);
+  }
+
+  /// Ludo King style flat circle token
+  void _drawCircleToken(Canvas canvas, Offset pos, Color color, Color lightColor, double r, bool isHome) {
+    if (isHome) {
+      // On home base: solid colored circle sitting ON TOP of home slot circle
+      canvas.drawCircle(pos, r, Paint()..color = color);
+      canvas.drawCircle(pos, r * 0.72, Paint()..color = lightColor);
+      canvas.drawCircle(pos, r * 0.42, Paint()..color = Colors.white);
+      canvas.drawCircle(pos, r * 0.18, Paint()..color = color);
+    } else {
+      // On track: circle with shadow, outer colored ring, white ring, colored fill
+      canvas.drawCircle(pos.translate(1.5, 2), r, Paint()..color = Colors.black38);
+      canvas.drawCircle(pos, r, Paint()..color = color);
+      canvas.drawCircle(pos, r * 0.78, Paint()..color = Colors.white);
+      canvas.drawCircle(pos, r * 0.55, Paint()..color = color);
+      canvas.drawCircle(pos, r * 0.22, Paint()..color = Colors.white);
+      // Gloss
+      canvas.drawCircle(pos.translate(-r * 0.18, -r * 0.18), r * 0.14,
+          Paint()..color = Colors.white.withOpacity(0.65));
+    }
   }
 
   Color _playerColor(PlayerColor c) => {
@@ -487,6 +495,13 @@ class AnimatedBoardPainter extends CustomPainter {
     PlayerColor.green: kGreen,
     PlayerColor.yellow: kYellow,
     PlayerColor.blue: kBlue,
+  }[c]!;
+
+  Color _playerLightColor(PlayerColor c) => {
+    PlayerColor.red: kRedLight,
+    PlayerColor.green: kGreenLight,
+    PlayerColor.yellow: kYellowLight,
+    PlayerColor.blue: kBlueLight,
   }[c]!;
 
   @override
