@@ -6,6 +6,7 @@ import '../../features/home/presentation/home_screen.dart';
 import '../../features/game/presentation/game_screen.dart';
 import '../../features/game/presentation/game_setup_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/admin/presentation/admin_area_screen.dart';
 import '../../features/multiplayer/presentation/room_screen.dart';
 import '../../features/multiplayer/presentation/matchmaking_screen.dart';
 import '../../features/auth/domain/auth_provider.dart';
@@ -43,7 +44,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/room', builder: (_, __) => const RoomScreen()),
       GoRoute(path: '/matchmaking', builder: (_, __) => const MatchmakingScreen()),
-      GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen()),
+      GoRoute(path: '/profile', builder: (_, __) => const AdminAreaScreen(initialTab: 0)),
+      GoRoute(path: '/admin', builder: (_, __) => const AdminAreaScreen(initialTab: 0)),
+      GoRoute(path: '/profile-only', builder: (_, __) => const ProfileScreen()),
     ],
   );
 });
