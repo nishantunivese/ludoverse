@@ -19,6 +19,8 @@ class AppTheme {
   static const Color tokenBlue   = Color(0xFF1E88E5);
   static const Color tokenYellow = Color(0xFFFDD835);
 
+  static ThemeData get darkTheme => dark;
+
   static ThemeData get dark {
     return ThemeData(
       useMaterial3: true,
@@ -98,4 +100,30 @@ class AppTheme {
       ),
     );
   }
+}
+
+/// Backward-compatible color aliases mapped to the Royal Blue + Gold theme.
+class AppColors {
+  static const Color background = AppTheme.royalBlue;
+  static const Color card = AppTheme.royalBlueMid;
+  static const Color primary = AppTheme.gold;
+  static const Color primaryLight = AppTheme.goldLight;
+  static const Color secondary = AppTheme.goldDark;
+  static const Color danger = AppTheme.errorRed;
+  static const Color success = AppTheme.successGreen;
+  static const Color textPrimary = AppTheme.white;
+  static const Color textSecondary = AppTheme.offWhite;
+  static const Color textMuted = Color(0x99F0F4FF);
+
+  static const LinearGradient bgGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [AppTheme.royalBlueMid, AppTheme.royalBlue, Color(0xFF020D2E)],
+  );
+
+  static const LinearGradient primaryGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [AppTheme.gold, AppTheme.goldDark],
+  );
 }

@@ -37,9 +37,12 @@ class _PlayerPanel extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 4),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: isActive ? color.withOpacity(0.18) : AppColors.card,
+        color: isActive ? color.withOpacity(0.18) : AppTheme.royalBlueMid,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isActive ? color : Colors.transparent, width: 1.5),
+        border: Border.all(
+          color: isActive ? color : AppTheme.gold.withOpacity(0.3),
+          width: isActive ? 1.5 : 1.0,
+        ),
       ),
       child: Row(
         children: [
@@ -48,12 +51,17 @@ class _PlayerPanel extends StatelessWidget {
           Expanded(
             child: Text(
               player.name,
-              style: TextStyle(color: isActive ? color : AppColors.textSecondary, fontSize: 12, fontWeight: isActive ? FontWeight.w700 : FontWeight.w400),
+              style: TextStyle(
+                color: isActive ? color : AppTheme.offWhite,
+                fontSize: 12,
+                fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
+              ),
               overflow: TextOverflow.ellipsis,
             ),
           ),
           Row(
             children: List.generate(4, (i) {
+              if (i >= player.tokens.length) return const SizedBox();
               final token = player.tokens[i];
               return Padding(
                 padding: const EdgeInsets.only(left: 2),
@@ -62,7 +70,11 @@ class _PlayerPanel extends StatelessWidget {
                   height: 8,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: token.isFinished ? color : token.isActive ? color.withOpacity(0.6) : Colors.grey.shade700,
+                    color: token.isFinished
+                        ? color
+                        : token.isActive
+                            ? color.withOpacity(0.6)
+                            : Colors.grey.shade700,
                     border: Border.all(color: Colors.white.withOpacity(0.3), width: 0.5),
                   ),
                 ),
@@ -75,9 +87,9 @@ class _PlayerPanel extends StatelessWidget {
   }
 
   Color _playerColor(PlayerColor c) => {
-        PlayerColor.red: AppColors.redPlayer,
-        PlayerColor.blue: AppColors.bluePlayer,
-        PlayerColor.green: AppColors.greenPlayer,
-        PlayerColor.yellow: AppColors.yellowPlayer,
+        PlayerColor.red: AppTheme.tokenRed,
+        PlayerColor.blue: AppTheme.tokenBlue,
+        PlayerColor.green: AppTheme.tokenGreen,
+        PlayerColor.yellow: AppTheme.tokenYellow,
       }[c]!;
 }

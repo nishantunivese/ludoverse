@@ -29,8 +29,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/game-setup',
         builder: (ctx, state) {
-          final mode = state.uri.queryParameters['mode'] ?? 'vs_computer';
-          return GameSetupScreen(mode: mode);
+          final extra = state.extra as Map<String, dynamic>?;
+          final mode = extra?['mode'] as String? ?? state.uri.queryParameters['mode'] ?? 'vs_computer';
+          return GameSetupScreen(extra: {...?extra, 'mode': mode});
         },
       ),
       GoRoute(

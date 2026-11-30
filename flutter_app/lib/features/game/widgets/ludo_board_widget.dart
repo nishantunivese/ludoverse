@@ -49,9 +49,9 @@ class LudoBoardWidget extends StatelessWidget {
       aspectRatio: 1,
       child: Container(
         decoration: BoxDecoration(
-          color: AppColors.boardBg,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.primary.withOpacity(0.5), width: 2.5),
+          border: Border.all(color: AppTheme.gold.withOpacity(0.6), width: 2.5),
           boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 20, offset: Offset(0, 8))],
         ),
         child: ClipRRect(
@@ -132,10 +132,10 @@ class LudoBoardPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final c = size.width / 15;
     _drawTrackCells(canvas, c);
-    _drawHomeBase(canvas, c, AppColors.redPlayer, 0, 0);
-    _drawHomeBase(canvas, c, AppColors.bluePlayer, 9, 0);
-    _drawHomeBase(canvas, c, AppColors.greenPlayer, 9, 9);
-    _drawHomeBase(canvas, c, AppColors.yellowPlayer, 0, 9);
+    _drawHomeBase(canvas, c, AppTheme.tokenRed, 0, 0);
+    _drawHomeBase(canvas, c, AppTheme.tokenBlue, 9, 0);
+    _drawHomeBase(canvas, c, AppTheme.tokenGreen, 9, 9);
+    _drawHomeBase(canvas, c, AppTheme.tokenYellow, 0, 9);
     _drawCenterHome(canvas, c);
     _drawTokens(canvas, c);
   }
@@ -170,13 +170,13 @@ class LudoBoardPainter extends CustomPainter {
   void _drawCenterHome(Canvas canvas, double c) {
     final center = Offset(7.5 * c, 7.5 * c);
     // Left (Red)
-    _drawTriangle(canvas, Offset(6 * c, 6 * c), Offset(6 * c, 9 * c), center, AppColors.redPlayer);
+    _drawTriangle(canvas, Offset(6 * c, 6 * c), Offset(6 * c, 9 * c), center, AppTheme.tokenRed);
     // Top (Blue)
-    _drawTriangle(canvas, Offset(6 * c, 6 * c), Offset(9 * c, 6 * c), center, AppColors.bluePlayer);
+    _drawTriangle(canvas, Offset(6 * c, 6 * c), Offset(9 * c, 6 * c), center, AppTheme.tokenBlue);
     // Right (Green)
-    _drawTriangle(canvas, Offset(9 * c, 6 * c), Offset(9 * c, 9 * c), center, AppColors.greenPlayer);
+    _drawTriangle(canvas, Offset(9 * c, 6 * c), Offset(9 * c, 9 * c), center, AppTheme.tokenGreen);
     // Bottom (Yellow)
-    _drawTriangle(canvas, Offset(6 * c, 9 * c), Offset(9 * c, 9 * c), center, AppColors.yellowPlayer);
+    _drawTriangle(canvas, Offset(6 * c, 9 * c), Offset(9 * c, 9 * c), center, AppTheme.tokenYellow);
   }
 
   void _drawTriangle(Canvas canvas, Offset p1, Offset p2, Offset p3, Color color) {
@@ -209,10 +209,10 @@ class LudoBoardPainter extends CustomPainter {
     }
 
     // Start squares
-    _fillCell(canvas, c, const Offset(1, 6), AppColors.redPlayer.withOpacity(0.8));
-    _fillCell(canvas, c, const Offset(8, 1), AppColors.bluePlayer.withOpacity(0.8));
-    _fillCell(canvas, c, const Offset(13, 8), AppColors.greenPlayer.withOpacity(0.8));
-    _fillCell(canvas, c, const Offset(6, 13), AppColors.yellowPlayer.withOpacity(0.8));
+    _fillCell(canvas, c, const Offset(1, 6), AppTheme.tokenRed.withOpacity(0.8));
+    _fillCell(canvas, c, const Offset(8, 1), AppTheme.tokenBlue.withOpacity(0.8));
+    _fillCell(canvas, c, const Offset(13, 8), AppTheme.tokenGreen.withOpacity(0.8));
+    _fillCell(canvas, c, const Offset(6, 13), AppTheme.tokenYellow.withOpacity(0.8));
 
     // Home lanes
     kHomeLaneCells.forEach((color, cells) {
@@ -287,10 +287,10 @@ class LudoBoardPainter extends CustomPainter {
   }
 
   Color _playerColor(PlayerColor c) => {
-        PlayerColor.red: AppColors.redPlayer,
-        PlayerColor.blue: AppColors.bluePlayer,
-        PlayerColor.green: AppColors.greenPlayer,
-        PlayerColor.yellow: AppColors.yellowPlayer,
+        PlayerColor.red: AppTheme.tokenRed,
+        PlayerColor.blue: AppTheme.tokenBlue,
+        PlayerColor.green: AppTheme.tokenGreen,
+        PlayerColor.yellow: AppTheme.tokenYellow,
       }[c]!;
 
   @override
